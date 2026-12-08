@@ -1,0 +1,229 @@
+==========================================================
+  INSTRUÇÕES DE INSTALAÇÃO E USO - RECON AUTOMÁTICO
+==========================================================
+
+Este guia explica passo a passo como preparar o Kali Linux
+para rodar o script recon.sh, que utiliza as ferramentas:
+theHarvester, Nmap, WhatWeb, FFUF e jq.
+
+----------------------------------------------------------
+PASSO 1 - ATUALIZAR O SISTEMA
+----------------------------------------------------------
+
+Antes de instalar qualquer coisa, atualize a lista de pacotes
+e os pacotes já instalados:
+
+  sudo apt update
+  sudo apt upgrade -y
+
+----------------------------------------------------------
+PASSO 2 - INSTALAR AS FERRAMENTAS PRINCIPAIS
+----------------------------------------------------------
+
+O script depende de quatro ferramentas. Instale todas de uma
+vez com o comando abaixo:
+
+  sudo apt install -y theharvester nmap whatweb ffuf jq
+
+Explicação de cada pacote:
+
+  * theharvester -> Coleta OSINT (e-mails, subdomínios, hosts)
+  * nmap         -> Escaneia portas e serviços
+  * whatweb      -> Identifica tecnologias web
+  * ffuf         -> Enumera diretórios e arquivos
+  * jq           -> Processa a saída JSON das ferramentas
+
+Se quiser instalar uma por uma:
+
+  sudo apt install -y theharvester
+  sudo apt install -y nmap
+  sudo apt install -y whatweb
+  sudo apt install -y ffuf
+  sudo apt install -y jq
+
+----------------------------------------------------------
+PASSO 3 - INSTALAR AS WORDLISTS
+----------------------------------------------------------
+
+O script oferece duas opções de wordlist:
+
+  OPÇÃO 1 - Rápida (common.txt)
+  ----------------------------------------
+  Vem com o pacote "dirb". Instale com:
+
+    sudo apt install -y dirb
+
+  Caminho usado pelo script:
+    /usr/share/wordlists/dirb/common.txt
+
+  OPÇÃO 2 - Padrão (directory-list-2.3-medium.txt)
+  ----------------------------------------
+  Vem com o pacote "seclists" (aproximadamente 1.8 GB).
+  Instale com:
+
+    sudo apt install -y seclists
+
+  Caminho usado pelo script:
+    /usr/share/wordlists/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt
+
+  RECOMENDAÇÃO: instale os dois pacotes para ter as duas
+  opções disponíveis no script.
+
+----------------------------------------------------------
+PASSO 4 - VERIFICAR SE TUDO FOI INSTALADO
+----------------------------------------------------------
+
+Rode o comando abaixo para confirmar que as ferramentas
+estão disponíveis:
+
+  which theHarvester nmap whatweb ffuf jq
+
+A saída deve mostrar o caminho de cada ferramenta, algo como:
+
+  /usr/bin/theHarvester
+  /usr/bin/nmap
+  /usr/bin/whatweb
+  /usr/bin/ffuf
+  /usr/bin/jq
+
+Se alguma linha não aparecer, a ferramenta correspondente
+não foi instalada corretamente. Repita o PASSO 2.
+
+Para checar as wordlists:
+
+  ls -lh /usr/share/wordlists/dirb/common.txt
+  ls -lh /usr/share/wordlists/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt
+
+----------------------------------------------------------
+PASSO 5 - CRIAR E PREPARAR O SCRIPT
+----------------------------------------------------------
+
+1) Crie o arquivo do script:
+
+     nano recon.sh
+
+2) Cole o conteúdo do script recon.sh (o código completo
+   fornecido anteriormente).
+
+3) Salve e saia do nano:
+     Ctrl + X
+     Y
+     Enter
+
+4) Dê permissão de execução ao script:
+
+     chmod +x recon.sh
+
+----------------------------------------------------------
+PASSO 6 - EXECUTAR O SCRIPT
+----------------------------------------------------------
+
+Rode o script com:
+
+  ./recon.sh
+
+O script vai:
+
+  1) Pedir a URL do alvo
+  2) Perguntar qual wordlist usar (1 = rápida, 2 = padrão)
+  3) Rodar automaticamente:
+       - theHarvester (OSINT passivo)
+       - Nmap (portas e serviços)
+       - WhatWeb (tecnologias)
+       - Análise extra de React no HTML
+       - FFUF (diretórios e arquivos)
+  4) Exibir um resumo organizado no terminal
+  5) Salvar um relatório completo em: relatorio_<alvo>.txt
+
+----------------------------------------------------------
+PASSO 7 - CONFIGURAR API KEYS DO THEHARVESTER (OPCIONAL)
+----------------------------------------------------------
+
+O theHarvester funciona sem API keys para fontes passivas
+como crt.sh, DuckDuckGo, Bing e DNSDumpster.
+
+Para usar fontes adicionais (Shodan, Hunter.io, VirusTotal,
+etc.), crie o arquivo de configuração:
+
+  nano ~/.theHarvester/api-keys.yaml
+
+Adicione as chaves no formato:
+
+  shodan:
+    - SUA_CHAVE_AQUI
+
+  hunter:
+    - SUA_CHAVE_AQUI
+
+  virustotal:
+    - SUA_CHAVE_AQUI
+
+Salve com Ctrl + X, Y, Enter.
+
+Sem esse arquivo, o script continua funcionando normalmente
+e simplesmente ignora as fontes que exigem chave.
+
+----------------------------------------------------------
+PASSO 8 - ARQUIVOS GERADOS PELO SCRIPT
+----------------------------------------------------------
+
+Após a execução, os seguintes arquivos estarão na pasta
+onde o script foi rodado:
+
+  harvester_<alvo>.json / .xml  -> Dados OSINT brutos
+  nmap_<alvo>.txt               -> Resultado do Nmap
+  whatweb_<alvo>.txt            -> Tecnologias detectadas
+  react_check_<alvo>.txt        -> Análise de React
+  ffuf_<alvo>.json              -> Diretórios encontrados
+  relatorio_<alvo>.txt          -> RELATÓRIO FINAL CONSOLIDADO
+
+Para ler o relatório final:
+
+  less relatorio_<alvo>.txt
+
+Ou para ver rapidamente apenas as portas abertas:
+
+  grep -A 20 "PORTAS ABERTAS" relatorio_<alvo>.txt
+
+----------------------------------------------------------
+PASSO 9 - POSSÍVEIS PROBLEMAS E SOLUÇÕES
+----------------------------------------------------------
+
+PROBLEMA: "command not found" ao rodar o script
+SOLUÇÃO:  Refaça o PASSO 2 e o PASSO 4.
+
+PROBLEMA: "Wordlist não encontrada"
+SOLUÇÃO:  Refaça o PASSO 3 (instale dirb e/ou seclists).
+
+PROBLEMA: FFUF não retorna resultados
+SOLUÇÃO:  Verifique se o alvo responde em HTTP/HTTPS.
+          Teste manualmente:
+            curl -I http://alvo.com
+
+PROBLEMA: theHarvester não retorna dados
+SOLUÇÃO:  Normal em domínios pequenos ou com pouca
+          exposição pública. Configure API keys
+          (PASSO 7) para melhorar os resultados.
+
+PROBLEMA: Permissão negada ao rodar ./recon.sh
+SOLUÇÃO:  Rode novamente: chmod +x recon.sh
+
+PROBLEMA: FFUF demora muito com a wordlist padrão
+SOLUÇÃO:  Use a opção 1 (common.txt) ou reduza threads
+          editando o script (-t 50 para -t 20).
+
+----------------------------------------------------------
+AVISO LEGAL
+----------------------------------------------------------
+
+Use este script APENAS em alvos que você possui ou tem
+autorização explícita para testar. Escaneamento não
+autorizado pode ser crime, dependendo da jurisdição.
+
+Ferramentas como Nmap, FFUF e theHarvester fazem
+requisições ativas/passivas ao alvo. Tenha sempre
+permissão por escrito antes de executar.
+
+==========================================================
+  FIM DAS INSTRUÇÕES
+==========================================================
